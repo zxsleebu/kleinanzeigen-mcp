@@ -89,6 +89,40 @@ async def test_images_come_back_as_image_content(ka):
     assert [r.url.params["rule"] for r in ka.sent("/api/v1/prod-ads/images/")] == ["$_1.AUTO", "$_1.AUTO"]
 
 
+async def _images(ka, count, **args):
+    """Call get_ad_images on an ad with `count` photos; return the first
+    line and how many images came back."""
+    from mcp import Client
+    from kleinanzeigen import server as main
+    ka.on(API, "/api/ads/7.json", detail(7, "Golf", images=count))
+    ka.on("img.kleinanzeigen.de", "/", httpx.Response(200, content=b"\xff\xd8jpeg",
+                                                      headers={"content-type": "image/jpeg"}))
+    async with Client(main.mcp) as client:
+        result = await client.call_tool("get_ad_images", {"ad_id": 7, **args})
+    if result.is_error:
+        raise ToolFailed(result.content[0].text)
+    return result.content[0].text, sum(b.type == "image" for b in result.content)
+
+
+async def test_every_photo_is_reachable_past_the_per_call_limit(ka):
+    head, n = await _images(ka, 35, max_images=35)
+    assert n == 30 and head.startswith("Photos 1-30 of 35 ") and head.endswith("the rest from offset=30:")
+    head, n = await _images(ka, 35, max_images=35, offset=30)
+    assert n == 5 and head.startswith("Photos 31-35 of 35 ") and "offset=" not in head
+    sent = [r.url.path for r in ka.sent("/api/v1/prod-ads/images/")][-5:]
+    assert sent == [f"/api/v1/prod-ads/images/7-{i}" for i in range(30, 35)]
+
+
+async def test_high_detail_photos_come_ten_per_call(ka):
+    head, n = await _images(ka, 12, max_images=12, detail="high")
+    assert n == 10 and head.endswith("the rest from offset=10:")
+
+
+async def test_an_offset_past_the_last_photo_fails(ka):
+    with pytest.raises(ToolFailed, match="ad 7 has 3"):
+        await _images(ka, 3, offset=3)
+
+
 async def test_high_detail_images_ask_for_the_larger_size(ka):
     from mcp import Client
     from kleinanzeigen import server as main

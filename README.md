@@ -196,10 +196,14 @@ failed}`, and an ad that is gone lands in `failed` instead of failing the rest.
 </details>
 
 <details>
-<summary><code>get_ad_images(ad_id, max_images=4, detail="low")</code>: look at an ad's photos</summary>
+<summary><code>get_ad_images(ad_id, max_images=4, detail="low", offset=0)</code>: look at an ad's photos</summary>
 
-Download an ad's photos server-side (at most 10) and return them as real image
-content, so a vision-capable client sees the pictures instead of just URLs.
+Download an ad's photos server-side and return them as real image content, so
+a vision-capable client sees the pictures instead of just URLs. One call
+returns up to 30 photos at `detail="low"` and up to 10 at `detail="high"`;
+the first line says which photos came back out of how many and the `offset`
+where the rest start, so every photo of a dealer ad with 30 and more is
+reachable.
 `detail="low"` (300×400, about 160 tokens per photo) is enough for condition
 and completeness; `detail="high"` (720×960, about 900 tokens) reads small print
 such as a label, a serial number or a screen.

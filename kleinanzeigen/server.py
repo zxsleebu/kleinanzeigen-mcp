@@ -395,30 +395,41 @@ async def get_ad_detail(ad_id: Optional[int] = None, ids: Optional[list[int]] = 
     return summaries.summarize_ad_detail(api.collection(data, "ad"))
 
 
+# Photos per call, so one answer stays within a megabyte or two of image data
+# whatever the detail: a "low" photo is 15-45 KB, a "high" one 70-200 KB.
+# Dealers post 30 photos and more; ``offset`` reaches the rest.
+MAX_IMAGES = {"low": 30, "high": 10}
+
+
 @_content_tool
 @api.tool_errors("ad")
 async def get_ad_images(ad_id: int, max_images: int = 4,
-                        detail: Literal["low", "high"] = "low") -> list:
-    """The ad's photos as images you can look at, up to
-    ``max_images`` (at most 10). Use them whenever the answer depends on what
-    the item looks like: condition, damage, completeness, or details only a
-    picture shows, such as a label or a screen.
+                        detail: Literal["low", "high"] = "low",
+                        offset: int = 0) -> list:
+    """The ad's photos as images, ``max_images`` from ``offset`` on (at
+    most 30 a call, 10 at "high"; the first line says where the rest
+    start). Use them when the answer depends on how the item looks:
+    condition, damage, completeness, a label or a screen.
 
     Args:
         ad_id: The ad id from a search.
-        max_images: How many photos to fetch. Default 4.
-        detail: "low" (300x400, enough for condition and completeness) or
-            "high" (720x960, about six times the tokens) to read small print
-            such as a label, serial number or screen.
+        max_images: Default 4; the ad's ``image_count`` gets them all.
+        detail: "low" (300x400) for condition and completeness, "high"
+            (720x960, six times the tokens) for small print such as a
+            label or serial number.
     """
-    max_images = max(1, min(int(max_images), 10))
+    max_images = max(1, min(int(max_images), MAX_IMAGES[detail]))
+    offset = max(0, int(offset))
     data = await api.get(f"ads/{ad_id}.json")
 
     ad = api.collection(data, "ad")
     size = "extraLarge" if detail == "high" else "large"
-    urls = summaries.image_urls(ad.get("pictures"), size)[:max_images]
-    if not urls:
+    all_urls = summaries.image_urls(ad.get("pictures"), size)
+    if not all_urls:
         return [f"No images found for ad {ad_id}."]
+    if offset >= len(all_urls):
+        raise ToolError(f"offset {offset} is past the last photo: ad {ad_id} has {len(all_urls)}")
+    urls = all_urls[offset:offset + max_images]
 
     async def fetch(url: str):
         try:
@@ -433,7 +444,13 @@ async def get_ad_images(ad_id: int, max_images: int = 4,
     fetched = await asyncio.gather(*(fetch(u) for u in urls))
     pictures = [img for img in fetched if img is not None]
     title = html.unescape(api.unwrap(ad.get("title")) or "") or f"ad {ad_id}"
-    return [f'{len(pictures)} image(s) for "{title}" (ad {ad_id}):', *pictures]
+    end = offset + len(urls)
+    head = f'Photos {offset + 1}-{end} of {len(all_urls)} for "{title}" (ad {ad_id})'
+    if len(pictures) < len(urls):
+        head += f", {len(urls) - len(pictures)} of them failed to download"
+    if end < len(all_urls):
+        head += f"; the rest from offset={end}"
+    return [head + ":", *pictures]
 
 
 @_tool

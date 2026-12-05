@@ -206,14 +206,17 @@ zu lassen.
 </details>
 
 <details>
-<summary><code>get_ad_images(ad_id, max_images=4, detail="low")</code>: die Fotos einer Anzeige ansehen</summary>
+<summary><code>get_ad_images(ad_id, max_images=4, detail="low", offset=0)</code>: die Fotos einer Anzeige ansehen</summary>
 
-Lädt die Fotos einer Anzeige auf dem Server herunter (höchstens 10) und gibt
-sie als echte Bilder zurück, damit ein Client mit Bildverständnis die Fotos
-sieht statt nur URLs. `detail="low"` (300×400, rund 160 Tokens pro Foto)
-reicht für Zustand und Vollständigkeit; `detail="high"` (720×960, rund 900
-Tokens) liest Kleingedrucktes wie ein Etikett, eine Seriennummer oder einen
-Bildschirm.
+Lädt die Fotos einer Anzeige auf dem Server herunter und gibt sie als echte
+Bilder zurück, damit ein Client mit Bildverständnis die Fotos sieht statt nur
+URLs. Ein Aufruf liefert bis zu 30 Fotos bei `detail="low"` und bis zu 10 bei
+`detail="high"`; die erste Zeile sagt, welche Fotos von wie vielen kamen und
+ab welchem `offset` der Rest beginnt, so ist auch bei Händleranzeigen mit 30
+und mehr Fotos jedes erreichbar.
+`detail="low"` (300×400, rund 160 Tokens pro Foto) reicht für Zustand und
+Vollständigkeit; `detail="high"` (720×960, rund 900 Tokens) liest
+Kleingedrucktes wie ein Etikett, eine Seriennummer oder einen Bildschirm.
 
 </details>
 
