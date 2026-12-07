@@ -330,9 +330,10 @@ async def search_kleinanzeigen(
         page_hits = [summaries.summarize_ad_hit(ad) for ad in payload.get("ad", [])]
         # include_top_ads puts the paid placements on top of a page, beyond its
         # size: extra hits that don't move the offset, sent when the page is
-        # entered at its start
+        # entered at its start and the ad is not among its regular hits anyway
         pinned = next((i for i, hit in enumerate(page_hits) if not hit["is_top_ad"]), len(page_hits))
-        top_hits = [] if skip else page_hits[:pinned]
+        organic = {hit["id"] for hit in page_hits[pinned:]}
+        top_hits = [] if skip else [hit for hit in page_hits[:pinned] if hit["id"] not in organic]
         hits = page_hits[pinned + skip:]
         skip = 0
         total = (payload.get("paging") or {}).get("numFound", total)

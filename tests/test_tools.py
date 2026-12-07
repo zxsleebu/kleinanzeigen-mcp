@@ -206,6 +206,13 @@ async def test_paid_placements_on_top_of_a_page_do_not_cost_regular_ads(ka, call
     assert seen == [str(i) for i in range(15)]
 
 
+async def test_a_paid_placement_of_an_ad_already_on_the_page_comes_once(ka, call):
+    ka.on(API, SEARCH, search([ad(1, "Ad 1", top=True), ad(1, "Ad 1"), ad(2, "Ad 2")], total=2))
+    result = await call("search_kleinanzeigen", query="x", include_top_ads=True)
+    assert [r["id"] for r in result["results"]] == ["1", "2"]
+    assert "is_top_ad" not in result["results"][0]
+
+
 async def test_an_empty_page_ends_the_paging_whatever_total_says(ka, call):
     ka.on(API, SEARCH, search([], total=50))
     result = await call("search_kleinanzeigen", query="x")
