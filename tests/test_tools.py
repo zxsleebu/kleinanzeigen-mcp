@@ -213,6 +213,28 @@ async def test_a_paid_placement_of_an_ad_already_on_the_page_comes_once(ka, call
     assert "is_top_ad" not in result["results"][0]
 
 
+async def test_a_filter_paging_on_sends_only_the_first_pages_paid_placements(ka, call):
+    ads = [ad(i, "iPhone 13 Pro" if i < 40 else "iPhone 13") for i in range(45)]
+
+    def respond(request):
+        page, size = int(request.url.params["page"]), int(request.url.params["size"])
+        return search([ad(900 + page, "iPhone 13", top=True)] + ads[page * size:(page + 1) * size],
+                      total=len(ads))
+    ka.on(API, SEARCH, respond)
+    result = await call("search_kleinanzeigen", query="iPhone 13", exclude=["pro"], include_top_ads=True, rows=3)
+    assert [r["id"] for r in result["results"]] == ["900", "40", "41", "42"]
+
+
+async def test_the_empty_page_past_the_paging_cap_keeps_the_total(ka, call):
+    def respond(request):
+        if request.url.params["page"] == "0":
+            return search([ad(i, "Zubehör") for i in range(30)], total=19190)
+        return search([], total=0)
+    ka.on(API, SEARCH, respond)
+    result = await call("search_kleinanzeigen", query="x", exclude=["zubehor"])
+    assert (result["total"], result["has_more"]) == (19190, False)
+
+
 async def test_an_empty_page_ends_the_paging_whatever_total_says(ka, call):
     ka.on(API, SEARCH, search([], total=50))
     result = await call("search_kleinanzeigen", query="x")

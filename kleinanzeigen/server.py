@@ -321,6 +321,7 @@ async def search_kleinanzeigen(
     # search on a page boundary asks for exactly ``rows``.
     page_size = rows if not post_filtered and offset % rows == 0 else MAX_ROWS
     cursor, skip = divmod(offset, page_size)
+    first_cursor = cursor
     results: list = []
     found = 0
     position, total, exhausted = offset, None, False
@@ -329,14 +330,20 @@ async def search_kleinanzeigen(
         payload = api.collection(await api.get("ads.json", params=page_params), "ads")
         page_hits = [summaries.summarize_ad_hit(ad) for ad in payload.get("ad", [])]
         # include_top_ads puts the paid placements on top of a page, beyond its
-        # size: extra hits that don't move the offset, sent when the page is
-        # entered at its start and the ad is not among its regular hits anyway
+        # size: extra hits that don't move the offset. Only the call's first
+        # page sends them, when entered at its start, so a filter paging on
+        # doesn't scatter them through the matches; and an ad that is among the
+        # page's regular hits anyway comes once.
         pinned = next((i for i, hit in enumerate(page_hits) if not hit["is_top_ad"]), len(page_hits))
         organic = {hit["id"] for hit in page_hits[pinned:]}
-        top_hits = [] if skip else [hit for hit in page_hits[:pinned] if hit["id"] not in organic]
+        top_hits = ([] if skip or cursor != first_cursor
+                    else [hit for hit in page_hits[:pinned] if hit["id"] not in organic])
         hits = page_hits[pinned + skip:]
         skip = 0
-        total = (payload.get("paging") or {}).get("numFound", total)
+        # a page past the 10000 Kleinanzeigen pages through comes back empty
+        # with numFound 0; the total of the pages before it still holds
+        if page_hits or total is None:
+            total = (payload.get("paging") or {}).get("numFound", total)
         results += [hit for hit in top_hits if keep(hit)]
         if not hits:
             exhausted = True
