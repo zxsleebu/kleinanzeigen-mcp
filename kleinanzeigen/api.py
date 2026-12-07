@@ -54,7 +54,7 @@ def upstream_message(status: int, what: str, body: str = "") -> str:
     """Phrase an HTTP failure in terms the caller can act on, without the
     internal url and MDN link httpx puts in its own message."""
     if status == 404:
-        return f"no {what} found -- wrong id, or the ad has been taken down"
+        return f"no {what} found -- wrong id" + (", or the ad has been taken down" if what == "ad" else "")
     if status == 400:
         return f"Kleinanzeigen rejected the {what} request (400); check the arguments you passed"
     if status in (401, 403):
