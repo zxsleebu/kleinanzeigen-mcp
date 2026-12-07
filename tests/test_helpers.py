@@ -20,6 +20,8 @@ def test_a_number_is_not_the_tail_of_a_longer_one():
     assert not matching.has_term(matching.tokens("iPhone 13 128GB"), eight)
     assert matching.has_term(matching.tokens("Laptop 8GB RAM"), eight)
     assert matching.has_term(matching.tokens("iPhone 13Pro"), matching.term_forms("pro"))
+    assert not matching.has_term(matching.tokens("iPhone 13 128GB, 8 Monate alt"), eight)
+    assert matching.has_term(matching.tokens("Laptop, 8 GB RAM"), eight)
 
 
 def test_exclude_matches_words_and_compound_tails_but_not_prefixes():

@@ -57,7 +57,12 @@ def has_term(tokens: set, forms: list[set]) -> bool:
     """Whether a title (or ad text) carries a filter term. A word matches in
     full, or as the tail of a German compound ("kabel" catches "Ladekabel"), but
     never one that merely starts with it -- otherwise "pro" would throw away
-    every "Prozessor" and be useless for separating an iPhone 13 from a 13 Pro."""
-    return any(all(any(_ends_with(token, word) for token in tokens)
-                   for word in form)
-               for form in forms)
+    every "Prozessor" and be useless for separating an iPhone 13 from a 13 Pro.
+    A word that comes with a number in the term, like the unit of "128 GB",
+    has to stand alone, so the "gb" of "128GB" doesn't help "8 gb" match a text
+    that only mentions "8 Monate"."""
+    def carries(word: str, form: set) -> bool:
+        if word.isalpha() and any(w.isdigit() for w in form):
+            return word in tokens
+        return any(_ends_with(token, word) for token in tokens)
+    return any(all(carries(word, form) for word in form) for form in forms)
