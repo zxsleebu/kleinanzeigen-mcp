@@ -46,11 +46,18 @@ def term_forms(term: str) -> list[set]:
     return [{f"{number}{unit}"}, {number, unit}]
 
 
+def _ends_with(token: str, word: str) -> bool:
+    """`word` is `token` or its tail, unless that tail cuts a number in two:
+    "8gb" is not in "128gb"."""
+    cut = len(token) - len(word)
+    return token.endswith(word) and not (cut and token[cut - 1].isdigit() and word[0].isdigit())
+
+
 def has_term(tokens: set, forms: list[set]) -> bool:
     """Whether a title (or ad text) carries a filter term. A word matches in
     full, or as the tail of a German compound ("kabel" catches "Ladekabel"), but
     never one that merely starts with it -- otherwise "pro" would throw away
     every "Prozessor" and be useless for separating an iPhone 13 from a 13 Pro."""
-    return any(all(any(token == word or token.endswith(word) for token in tokens)
+    return any(all(any(_ends_with(token, word) for token in tokens)
                    for word in form)
                for form in forms)

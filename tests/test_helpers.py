@@ -15,6 +15,13 @@ def test_a_number_with_its_unit_matches_however_it_is_spelled():
     assert not matching.has_term(matching.tokens("iPhone 13 256GB"), forms)
 
 
+def test_a_number_is_not_the_tail_of_a_longer_one():
+    eight = matching.term_forms("8gb")
+    assert not matching.has_term(matching.tokens("iPhone 13 128GB"), eight)
+    assert matching.has_term(matching.tokens("Laptop 8GB RAM"), eight)
+    assert matching.has_term(matching.tokens("iPhone 13Pro"), matching.term_forms("pro"))
+
+
 def test_exclude_matches_words_and_compound_tails_but_not_prefixes():
     pro = matching.term_forms("pro")
     assert matching.has_term(matching.tokens("iPhone 13 Pro"), pro)
