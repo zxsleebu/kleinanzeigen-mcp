@@ -66,7 +66,9 @@ def summarize_ad_hit(ad: dict) -> dict:
         "seller_id": api.unwrap(ad.get("user-id")),
         "store_title": api.unwrap(ad.get("store-title")),
         "seller_account_type": api.unwrap(ad.get("seller-account-type")),
-        "is_top_ad": any(f.get("name") == "TOPAD" for f in features) or None,
+        # a seller's TOPAD feature also tags the ad's own organic listing,
+        # with display "false"; only the paid placement shows it
+        "is_top_ad": any(f.get("name") == "TOPAD" and f.get("display") == "true" for f in features) or None,
         "start_date": (api.unwrap(ad.get("start-date-time")) or "")[:16] or None,
         # the photos themselves are in get_ad_images
         "image_count": len((ad.get("pictures") or {}).get("picture", [])),

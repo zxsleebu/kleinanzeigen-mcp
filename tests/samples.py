@@ -36,7 +36,7 @@ def ad(ad_id, title, *, price=150, price_type="SPECIFIED_AMOUNT", description="F
         "contact-name": v("Max"),
         "user-rating": {"averageRating": v(4.5)},
         "start-date-time": v("2026-10-27T23:54:24.000+0100"),
-        "features-active": {"feature-active": [{"name": "TOPAD"}] if top else []},
+        "features-active": {"feature-active": [{"name": "TOPAD", "display": "true" if top else "false"}]},
         "category": {"id": category, "localized-name": v("Smartphones")},
         "shipping-options": {"shipping-option": [{"id": s} for s in shipping]},
         "buy-now": {"selected": "false"},

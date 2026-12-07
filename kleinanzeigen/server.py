@@ -43,7 +43,8 @@ The category tree stops fairly high up: a finer cut like "Grafikkarten" is an \
 attribute value of "PC-Zubehör & Software", not a category.
 
 rows is at most 30; page on with the next_offset a result returns, has_more says \
-whether anything is left. total is capped at 10000 by Kleinanzeigen.
+whether anything is left. total counts every match, but Kleinanzeigen pages \
+through only the first 10000.
 
 Fields without a value are left out of results. Every hit and ad has a url: \
 whenever you name an ad to the user, give its link.
@@ -169,7 +170,7 @@ def _pagination(total, position: int, returned: int, exhausted: bool) -> dict:
     first ad not looked at yet (which post-filtering can push past what was
     returned), so the next call resumes exactly there, even mid-page."""
     total = int(total) if str(total or "").isdigit() else None
-    more = position < total if total is not None else not exhausted
+    more = not exhausted and (total is None or position < total)
     return {
         "total": total,
         "rows_returned": returned,
@@ -321,27 +322,34 @@ async def search_kleinanzeigen(
     page_size = rows if not post_filtered and offset % rows == 0 else MAX_ROWS
     cursor, skip = divmod(offset, page_size)
     results: list = []
+    found = 0
     position, total, exhausted = offset, None, False
     while True:
         page_params = params + [("page", str(cursor)), ("size", str(page_size))]
         payload = api.collection(await api.get("ads.json", params=page_params), "ads")
-        page_ads = payload.get("ad", [])
-        ads = page_ads[skip:]
+        page_hits = [summaries.summarize_ad_hit(ad) for ad in payload.get("ad", [])]
+        # include_top_ads puts the paid placements on top of a page, beyond its
+        # size: extra hits that don't move the offset, sent when the page is
+        # entered at its start
+        pinned = next((i for i, hit in enumerate(page_hits) if not hit["is_top_ad"]), len(page_hits))
+        top_hits = [] if skip else page_hits[:pinned]
+        hits = page_hits[pinned + skip:]
         skip = 0
         total = (payload.get("paging") or {}).get("numFound", total)
-        if not ads:
+        results += [hit for hit in top_hits if keep(hit)]
+        if not hits:
             exhausted = True
             break
-        for ad in ads:
+        for hit in hits:
             position += 1
-            hit = summaries.summarize_ad_hit(ad)
             if keep(hit):
                 results.append(hit)
-                if len(results) >= rows:
+                found += 1
+                if found >= rows:
                     break
-        if len(results) >= rows or (post_filtered and position - offset >= FILTER_MAX_SCAN):
+        if found >= rows or (post_filtered and position - offset >= FILTER_MAX_SCAN):
             break
-        if len(page_ads) < page_size:
+        if len(page_hits) - pinned < page_size:
             # likely the last page; has_more still goes by total, since a page
             # can come back short with paid placements filtered out
             break

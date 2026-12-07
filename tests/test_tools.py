@@ -186,6 +186,32 @@ async def test_paid_top_ads_stay_out_unless_asked_for(ka, call):
     assert [r.url.params["includeTopAds"] for r in ka.sent(SEARCH)] == ["false", "true"]
 
 
+@pytest.mark.parametrize("filters", [{}, {"exclude": ["zzz"]}])
+async def test_paid_placements_on_top_of_a_page_do_not_cost_regular_ads(ka, call, filters):
+    # with includeTopAds every page, a short one too, comes back with two paid
+    # ads beyond its size
+    ads = [ad(i, f"Ad {i}") for i in range(15)]
+
+    def respond(request):
+        page, size = int(request.url.params["page"]), int(request.url.params["size"])
+        top = [ad(900 + 10 * page + i, "TOP", top=True) for i in range(2)]
+        return search(top + ads[page * size:(page + 1) * size], total=len(ads))
+    ka.on(API, SEARCH, respond)
+    seen, offset = [], 0
+    while offset is not None:
+        result = await call("search_kleinanzeigen", query="x", include_top_ads=True, rows=5, offset=offset,
+                            **filters)
+        seen += [r["id"] for r in result["results"] if not r.get("is_top_ad")]
+        offset = result.get("next_offset")
+    assert seen == [str(i) for i in range(15)]
+
+
+async def test_an_empty_page_ends_the_paging_whatever_total_says(ka, call):
+    ka.on(API, SEARCH, search([], total=50))
+    result = await call("search_kleinanzeigen", query="x")
+    assert result["has_more"] is False and "next_offset" not in result
+
+
 async def test_detail_of_several_ads_at_once(ka, call):
     ka.on(API, "/api/ads/7.json", detail(7, "iPhone 13"))
     ka.on(API, "/api/ads/8.json", detail(8, "iPhone 14"))
